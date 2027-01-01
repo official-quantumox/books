@@ -11,6 +11,14 @@ from urllib.parse import quote
 
 START_MARKER = "<!-- BOOKS_TABLE_START -->"
 END_MARKER = "<!-- BOOKS_TABLE_END -->"
+PLY_FILENAME_RE = re.compile(r"^(\d+)-(\d+)plies_.+\.utttn$", re.IGNORECASE)
+
+
+def parse_ply_range(filename: str) -> Optional[tuple[int, int]]:
+    match = PLY_FILENAME_RE.match(Path(filename).name)
+    if not match:
+        return None
+    return int(match.group(1)), int(match.group(2))
 
 
 def load_books(json_path: Path) -> Dict[str, Dict[str, Any]]:
@@ -127,9 +135,13 @@ def render_table(
         total = int(entry.get("total", 0))
         x_cnt = int(entry.get("x", 0))
         o_cnt = int(entry.get("o", 0))
-        min_d = int(entry.get("min_depth", 0))
-        max_d = int(entry.get("max_depth", 0))
         rel_path = book_paths.get(book_name) if book_paths else None
+        ply_range = parse_ply_range(rel_path or book_name)
+        if ply_range is not None:
+            min_d, max_d = ply_range
+        else:
+            min_d = int(entry.get("min_depth", 0))
+            max_d = int(entry.get("max_depth", 0))
         if rel_path:
             encoded_path = quote(rel_path, safe="/")
             if repo_url:

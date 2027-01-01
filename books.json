@@ -4,7 +4,7 @@
         "x": 7374,
         "o": 8612,
         "min_depth": 10,
-        "max_depth": 19,
+        "max_depth": 20,
         "blake3": "bID:34cfb167f549b6ab6cef61628c28adc148ec372743465cc19fc7ac4ba79f02b1"
     },
     "10-20plies_4x4_balanced_v2.utttn": {
@@ -12,15 +12,15 @@
         "x": 22197,
         "o": 25759,
         "min_depth": 10,
-        "max_depth": 19,
+        "max_depth": 20,
         "blake3": "bID:d2d44306deeeaa2acb4b32716d66da0f2cd78babda6994bff4d8d170d240dc79"
     },
     "6-12plies_3x3_balanced_v1.utttn": {
         "total": 74836,
         "x": 36378,
         "o": 38458,
-        "min_depth": 4,
-        "max_depth": 19,
+        "min_depth": 6,
+        "max_depth": 12,
         "blake3": "bID:05b9511ea65d020447775ab56bf69e66ee4646a6aa9ab28bb913d76b40c72c2a"
     }
 }

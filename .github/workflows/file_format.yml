@@ -1,0 +1,110 @@
+name: Check File Format
+
+on:
+  push:
+    paths:
+      - "**.utttn"
+      - ".github/workflows/file_format.yml"
+  pull_request:
+    paths:
+      - "**.utttn"
+      - ".github/workflows/file_format.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-file-format-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-file-format:
+    name: Check .utttn filename format
+    runs-on: ubuntu-latest
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify .utttn naming convention
+        run: |
+          python3 - <<'EOF'
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          # Expected format: <minply>-<maxply>plies_<grid>_<format>_<version>.utttn
+          # Examples:
+          #   6-12plies_3x3_balanced_v1.utttn
+          #   6-12plies_3x3x3_large_unbalanced_v2.utttn
+          FILENAME_RE = re.compile(
+              r"^(?P<minply>\d+)-(?P<maxply>\d+)plies_"
+              r"(?P<grid>\d+(?:x\d+)+)_"
+              r"(?P<size_prefix>(?:large|small)_)?"
+              r"(?P<format>balanced|unbalanced)_"
+              r"v(?P<version>[1-9]\d*)\.utttn$"
+          )
+
+          def find_utttn_files(root: Path) -> list[Path]:
+              found: list[Path] = []
+              for dirpath, dirs, files in os.walk(root):
+                  dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+                  for fname in sorted(files):
+                      if fname.endswith(".utttn"):
+                          found.append(Path(dirpath) / fname)
+              return found
+
+          def validate_filename(path: Path) -> list[str]:
+              errors: list[str] = []
+              name = path.name
+              match = FILENAME_RE.match(name)
+              if not match:
+                  errors.append(
+                      "does not match '<minply>-<maxply>plies_<grid>_[large_|small_]<balanced|unbalanced>_v<N>.utttn'"
+                  )
+                  return errors
+
+              minply = int(match.group("minply"))
+              maxply = int(match.group("maxply"))
+              if minply > maxply:
+                  errors.append(f"minply ({minply}) is greater than maxply ({maxply})")
+
+              dims = [int(d) for d in match.group("grid").split("x")]
+              if len(dims) < 2:
+                  errors.append(f"grid '{match.group('grid')}' must have at least 2 dimensions")
+              elif dims[0] < 2 or any(d != dims[0] for d in dims):
+                  errors.append(
+                      f"grid '{match.group('grid')}' must have equal dimensions >= 2 (e.g. 3x3, 4x4, 3x3x3)"
+                  )
+
+              version = int(match.group("version"))
+              size_prefix = match.group("size_prefix")
+              if size_prefix and version < 2:
+                  errors.append(
+                      f"size prefix '{size_prefix}' is only valid for v2 or newer (got v{version})"
+                  )
+
+              return errors
+
+          files = find_utttn_files(Path("."))
+          if not files:
+              print("No .utttn files found.")
+              sys.exit(0)
+
+          failures = 0
+          for fp in files:
+              errs = validate_filename(fp)
+              rel = fp.as_posix()
+              if errs:
+                  failures += 1
+                  print(f"[FAIL] {rel}")
+                  for err in errs:
+                      print(f"  - {err}")
+              else:
+                  print(f"[OK]   {rel}")
+
+          print(f"\nChecked {len(files)} file(s): {len(files) - failures} passed, {failures} failed.")
+          sys.exit(1 if failures else 0)
+          EOF

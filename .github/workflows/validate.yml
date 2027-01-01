@@ -1,0 +1,36 @@
+name: Validate Positions
+
+on:
+  push:
+    paths:
+      - "**.utttn"
+      - "validate_utttn.cpp"
+      - ".github/workflows/validate.yml"
+  pull_request:
+    paths:
+      - "**.utttn"
+      - "validate_utttn.cpp"
+      - ".github/workflows/validate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-positions-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-positions:
+    name: Validate .utttn positions
+    runs-on: ubuntu-latest
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build UTTTN validator
+        run: g++ -O3 -std=c++17 -pthread validate_utttn.cpp -o validate_utttn
+
+      - name: Validate all .utttn files
+        run: ./validate_utttn --no-terminal --threads "$(nproc)" --max-errors 25

@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 
 DEFAULT_JSON = "books.json"
+PLY_FILENAME_RE = re.compile(r"^(\d+)-(\d+)plies_.+\.utttn$", re.IGNORECASE)
 
 _B3_IV = (
     0x6A09E667, 0xBB67AE85, 0x3C6EF372, 0xA54FF53A,
@@ -24,6 +25,14 @@ _B3_CHUNK_END = 1 << 1
 _B3_PARENT = 1 << 2
 _B3_ROOT = 1 << 3
 _B3_MASK32 = 0xFFFFFFFF
+
+
+def parse_ply_range(filename: str) -> Optional[Tuple[int, int]]:
+    """Extract (min_ply, max_ply) from '<min>-<max>plies_...utttn' filenames."""
+    match = PLY_FILENAME_RE.match(Path(filename).name)
+    if not match:
+        return None
+    return int(match.group(1)), int(match.group(2))
 
 
 def _rotr32(x: int, n: int) -> int:
@@ -167,17 +176,20 @@ def compute_blake3(path: Path) -> str:
 
 
 def parse_utttn_line(line: str) -> Optional[Tuple[str, int, int]]:
-    text = line.strip()
+    """
+    Parse a 2D or multi-dimensional UTTTN line.
+    Format: <board_state> <active_player> <target_miniboard> <fullmove_number> [optional trailing data]
+    """
+    text = line.lstrip("\ufeff").strip()
     if not text or text.startswith("#"):
         return None
-    if "|" in text:
-        text = text.split("|", 1)[0].strip()
     parts = text.split()
     if len(parts) < 4:
         return None
-    board, side, _target, fullmove_str = parts[0], parts[1].lower(), parts[2], parts[3]
-    if side not in ("x", "o"):
+    board, side_raw, _target, fullmove_str = parts[0], parts[1].lower(), parts[2], parts[3]
+    if side_raw not in ("x", "o", "x*", "o*"):
         return None
+    side = side_raw[0]
     if "/" not in board:
         return None
     try:
@@ -286,6 +298,10 @@ def analyze_book(
             if max_d is None or d > max_d:
                 max_d = d
 
+    ply_range = parse_ply_range(path.name)
+    if ply_range is not None:
+        min_d, max_d = ply_range
+
     if command_override:
         cmd_depths = parse_depth_from_text(command_override)
         if cmd_depths is not None:
@@ -318,7 +334,7 @@ def git_changed_utttn_files(repo_root: Path) -> Tuple[List[Path], List[Path]]:
     deleted: List[Path] = []
     try:
         res = subprocess.run(
-            ["git", "diff-tree", "--no-commit-id", "--name-status", "-r", "HEAD"],
+            ["git", "diff-tree", "-m", "--no-commit-id", "--name-status", "-r", "HEAD"],
             cwd=str(repo_root),
             capture_output=True,
             text=True,
@@ -329,6 +345,15 @@ def git_changed_utttn_files(repo_root: Path) -> Tuple[List[Path], List[Path]]:
             if len(parts) < 2:
                 continue
             status = parts[0]
+            if status.startswith("R") and len(parts) >= 3:
+                old_rel, new_rel = parts[1], parts[2]
+                if old_rel.endswith(".utttn"):
+                    deleted.append(repo_root / old_rel)
+                if new_rel.endswith(".utttn"):
+                    p = repo_root / new_rel
+                    if p.is_file():
+                        added_or_modified.append(p)
+                continue
             rel_path = parts[-1]
             if not rel_path.endswith(".utttn"):
                 continue
@@ -400,7 +425,8 @@ def main() -> int:
     json_path = Path(args.json_file)
     books_map = load_existing_json(json_path)
 
-    all_present_names = {p.name for p in discover_all_utttn_files(repo_root)}
+    all_present_files = discover_all_utttn_files(repo_root)
+    all_present_names = {p.name for p in all_present_files}
     targets: List[Path] = []
     deleted_paths: List[Path] = []
 
@@ -414,9 +440,15 @@ def main() -> int:
     elif args.from_git and not args.scan_all and json_path.is_file():
         targets, deleted_paths = git_changed_utttn_files(repo_root)
         if not targets and not deleted_paths:
-            targets = discover_all_utttn_files(repo_root)
+            targets = list(all_present_files)
+        else:
+            target_names = {p.name for p in targets}
+            for p in all_present_files:
+                entry = books_map.get(p.name)
+                if p.name not in target_names and (entry is None or int(entry.get("total", 0)) == 0):
+                    targets.append(p)
     else:
-        targets = discover_all_utttn_files(repo_root)
+        targets = list(all_present_files)
 
     for dp in deleted_paths:
         books_map.pop(dp.name, None)
