@@ -22,7 +22,7 @@ Here is an overview of the books available right now.
 <!-- BOOKS_TABLE_START -->
 | book | total | x | o | min_depth | max_depth |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| [`10-20plies_4x4_balanced_v1.utttn`](https://github.com/CoderTheSheriff/books/blob/master/10-20plies_4x4_balanced_v1.utttn) | 15986 | 7374 | 8612 | 10 | 20 |
-| [`10-20plies_4x4_balanced_v2.utttn`](https://github.com/CoderTheSheriff/books/blob/master/10-20plies_4x4_balanced_v2.utttn) | 47956 | 22197 | 25759 | 10 | 20 |
-| [`6-12plies_3x3_balanced_v1.utttn`](https://github.com/CoderTheSheriff/books/blob/master/6-12plies_3x3_balanced_v1.utttn) | 74836 | 36378 | 38458 | 6 | 12 |
+| [`10-20plies_4x4_balanced_v1.utttn`](https://github.com/official-quantumox/books/blob/master/10-20plies_4x4_balanced_v1.utttn) | 15986 | 7374 | 8612 | 10 | 20 |
+| [`10-20plies_4x4_balanced_v2.utttn`](https://github.com/official-quantumox/books/blob/master/10-20plies_4x4_balanced_v2.utttn) | 47956 | 22197 | 25759 | 10 | 20 |
+| [`6-12plies_3x3_balanced_v1.utttn`](https://github.com/official-quantumox/books/blob/master/6-12plies_3x3_balanced_v1.utttn) | 74836 | 36378 | 38458 | 6 | 12 |
 <!-- BOOKS_TABLE_END -->
